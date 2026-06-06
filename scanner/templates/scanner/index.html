@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Security Monitoring System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #020617; color: #00ff88; font-family: 'Courier New', monospace; }
+        .cyber-grid { background-image: linear-gradient(rgba(0, 255, 136, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 255, 136, 0.05) 1px, transparent 1px); background-size: 35px 35px; }
+        .glow-text { text-shadow: 0 0 15px #00ff88; }
+        .progress-container { width: 100%; background: #0f172a; border: 1px solid #00ff88; height: 10px; overflow: hidden; margin-top: 20px; }
+        .progress-bar { width: 0%; height: 100%; background: #00ff88; box-shadow: 0 0 20px #00ff88; animation: load-progress 3s infinite ease-in-out; }
+        @keyframes load-progress { 0% { width: 0%; } 50% { width: 75%; } 100% { width: 100%; } }
+        .shield-icon { animation: pulse 2s infinite; filter: drop-shadow(0 0 10px #00ff88); }
+        @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 0.7; } 50% { transform: scale(1.1); opacity: 1; } }
+        .vuln-item { border-left: 4px solid #ef4444; background: rgba(239, 68, 68, 0.05); transition: all 0.3s; }
+        .vuln-item:hover { transform: translateX(10px); background: rgba(239, 68, 68, 0.1); }
+    </style>
+</head>
+<body class="min-h-screen cyber-grid p-6 md:p-12">
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-12">
+            <h1 class="text-5xl md:text-6xl font-black glow-text">Web Security Monitoring System</h1>
+            <p class="text-slate-400 mt-2 tracking-[0.5em] uppercase text-sm font-bold">Automated Vulnerability Scanner</p>
+        </header>
+
+        <div class="bg-slate-900/90 border border-[#00ff88] p-6 md:p-10 backdrop-blur-md rounded shadow-2xl">
+            <div class="flex flex-col md:flex-row gap-4">
+                <input type="text" id="urlInput"
+                    onkeydown="if(event.key === 'Enter') startScan()"
+                    placeholder="https://www.example.com"
+                    class="flex-1 bg-black border border-slate-800 p-5 rounded-none text-[#00ff88] focus:border-[#00ff88] outline-none">
+                <button onclick="startScan()" id="scanBtn"
+                    class="bg-[#00ff88] text-black px-12 py-5 font-black uppercase hover:bg-white transition-all active:scale-95">
+                    SCAN
+                </button>
+            </div>
+
+            <div id="loading" class="hidden mt-12 text-center">
+                <svg class="shield-icon w-20 h-20 mx-auto text-[#00ff88]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04 11.357 11.357 0 00-1.026 5.413c0 5.913 4.063 10.971 9.618 12.518a11.952 11.952 0 009.618-12.518c0-1.89-.46-3.67-1.274-5.241z"></path>
+                </svg>
+                <div class="progress-container"><div class="progress-bar"></div></div>
+                <p class="mt-4 text-[10px] font-mono tracking-[0.5em] animate-pulse">Running security checks...</p>
+            </div>
+        </div>
+
+        <div id="resultsWrapper" class="hidden mt-12">
+            <h2 class="text-2xl font-bold uppercase border-b border-[#00ff88]/30 pb-2 mb-6 italic">Scan Report</h2>
+            <div id="resultsList" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <script>
+        async function startScan() {
+            const urlInput = document.getElementById('urlInput');
+            const url = urlInput.value.trim();
+            const btn = document.getElementById('scanBtn');
+            const loader = document.getElementById('loading');
+            const wrapper = document.getElementById('resultsWrapper');
+            const list = document.getElementById('resultsList');
+
+            if (!url) {
+                urlInput.style.borderColor = "#ef4444";
+                setTimeout(() => urlInput.style.borderColor = "#1e293b", 1000);
+                return;
+            }
+
+            list.innerHTML = '';
+            wrapper.classList.add('hidden');
+            loader.classList.remove('hidden');
+            btn.disabled = true;
+            btn.innerText = "SCANNING...";
+
+            const formData = new FormData();
+            formData.append('url', url);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+            try {
+                const response = await fetch('/run-scan/', { method: 'POST', body: formData });
+                const data = await response.json();
+
+                setTimeout(() => {
+                    loader.classList.add('hidden');
+                    wrapper.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.innerText = "SCAN";
+
+                    if (data.results && data.results.length > 0) {
+                        data.results.forEach(vuln => {
+                            list.innerHTML += `
+                                <div class="vuln-item p-5 flex justify-between items-center border border-slate-800">
+                                    <div class="flex flex-col">
+                                        <span class="text-[10px] text-red-500 font-bold uppercase tracking-widest">OWASP Detection</span>
+                                        <span class="font-black text-white text-lg">${vuln.name}</span>
+                                    </div>
+                                    <span class="bg-red-600 text-white px-4 py-2 font-black text-xs uppercase shadow-lg shadow-red-900/20">${vuln.risk}</span>
+                                </div>`;
+                        });
+                    } else {
+                        list.innerHTML = `
+                            <div class="p-16 border-2 border-[#00ff88] text-center bg-[#00ff88]/5">
+                                <h3 class="text-3xl font-black uppercase glow-text">No Issues Found</h3>
+                                <p class="text-slate-400 mt-2 font-mono">No vulnerabilities matched the current checks.</p>
+                            </div>`;
+                    }
+                }, 1500);
+            } catch (e) {
+                loader.classList.add('hidden');
+                btn.disabled = false;
+                btn.innerText = "SCAN";
+                alert("System error: check the server logs.");
+            }
+        }
+    </script>
+</body>
+</html>
